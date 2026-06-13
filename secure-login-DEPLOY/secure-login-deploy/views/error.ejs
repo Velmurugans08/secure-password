@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+
+<div class="auth-container">
+  <div class="auth-card error-card">
+    <div class="error-code"><%= typeof statusCode !== 'undefined' ? statusCode : '500' %></div>
+    <h1 class="error-title"><%= typeof title !== 'undefined' ? title : 'Error' %></h1>
+    <p class="error-message"><%= typeof message !== 'undefined' ? message : 'Something went wrong.' %></p>
+    <div class="error-actions">
+      <a href="javascript:history.back()" class="btn btn-ghost">Go Back</a>
+      <a href="/" class="btn btn-primary">Home</a>
+    </div>
+  </div>
+  <div class="auth-bg-decoration">
+    <div class="bg-circle bg-circle-1"></div>
+    <div class="bg-circle bg-circle-2"></div>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

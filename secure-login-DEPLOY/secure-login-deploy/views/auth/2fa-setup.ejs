@@ -1,0 +1,98 @@
+<%- include('../partials/head') %>
+
+<div class="dashboard-layout">
+  <%- include('../partials/navbar', { csrfToken: csrfToken }) %>
+
+  <main class="dashboard-main">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Enable Two-Factor Authentication</h1>
+        <p class="page-subtitle">Secure your account with an authenticator app</p>
+      </div>
+    </div>
+
+    <% if (error) { %>
+    <div class="alert alert-error"><%= error %></div>
+    <% } %>
+
+    <div class="card setup-card">
+      <div class="setup-steps">
+        <!-- Step 1 -->
+        <div class="setup-step">
+          <div class="step-number">1</div>
+          <div class="step-content">
+            <h3>Install an authenticator app</h3>
+            <p>Download <strong>Google Authenticator</strong>, <strong>Authy</strong>, or any TOTP-compatible app on your phone.</p>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="setup-step">
+          <div class="step-number">2</div>
+          <div class="step-content">
+            <h3>Scan this QR code</h3>
+            <p>Open your authenticator app and scan the code below, or enter the manual key.</p>
+            <div class="qr-container">
+              <img src="<%= qrCodeUrl %>" alt="QR Code for 2FA setup" class="qr-code" />
+            </div>
+            <div class="manual-key">
+              <span class="manual-key-label">Manual key:</span>
+              <code class="manual-key-value" id="manualKey"><%= manualKey %></code>
+              <button type="button" class="btn-copy" onclick="copyKey()" title="Copy to clipboard">
+                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Copy
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="setup-step">
+          <div class="step-number">3</div>
+          <div class="step-content">
+            <h3>Enter the verification code</h3>
+            <p>Type the 6-digit code shown in your authenticator app to confirm setup.</p>
+
+            <form action="/auth/2fa/setup" method="POST" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <div class="otp-confirm-row">
+                <input
+                  type="text"
+                  name="token"
+                  class="form-input otp-input"
+                  placeholder="000000"
+                  maxlength="6"
+                  inputmode="numeric"
+                  pattern="[0-9]{6}"
+                  required
+                  autofocus
+                />
+                <button type="submit" class="btn btn-primary">Confirm & Enable</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-link-row">
+      <a href="/dashboard/security" class="auth-link-back">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Cancel
+      </a>
+    </div>
+  </main>
+</div>
+
+<script>
+function copyKey() {
+  const key = document.getElementById('manualKey').textContent;
+  navigator.clipboard.writeText(key).then(() => {
+    const btn = document.querySelector('.btn-copy');
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy`; }, 2000);
+  });
+}
+</script>
+
+<%- include('../partials/footer') %>

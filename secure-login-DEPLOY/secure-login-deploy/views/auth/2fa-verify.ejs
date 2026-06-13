@@ -1,0 +1,64 @@
+<%- include('../partials/head') %>
+
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="auth-logo">🔑</div>
+      <h1 class="auth-app-name"><%= appName %></h1>
+    </div>
+
+    <div class="auth-header">
+      <h2 class="auth-title">Two-Factor Authentication</h2>
+      <p class="auth-subtitle">Enter the 6-digit code from your authenticator app</p>
+    </div>
+
+    <% if (error) { %>
+    <div class="alert alert-error" role="alert">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      <%= error %>
+    </div>
+    <% } %>
+
+    <form action="/auth/2fa/verify" method="POST" class="auth-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+      <div class="form-group">
+        <label for="token" class="form-label">Verification Code</label>
+        <div class="otp-wrapper">
+          <input
+            type="text"
+            id="token"
+            name="token"
+            class="form-input otp-input"
+            placeholder="000000"
+            maxlength="6"
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            autofocus
+            required
+          />
+        </div>
+        <p class="form-hint">Code refreshes every 30 seconds</p>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full">
+        Verify & Sign In
+      </button>
+    </form>
+
+    <div class="auth-divider">
+      <a href="/auth/login" class="auth-link-back">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Back to Login
+      </a>
+    </div>
+  </div>
+
+  <div class="auth-bg-decoration">
+    <div class="bg-circle bg-circle-1"></div>
+    <div class="bg-circle bg-circle-2"></div>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

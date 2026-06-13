@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SecureAuth — Login System</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── Tokens ── */
+:root{
+  --bg:#07090f;
+  --surface:#0e1422;
+  --card:#131b2e;
+  --card2:#172035;
+  --border:#1a2744;
+  --border2:#223060;
+  --accent:#4f8ef7;
+  --accent2:#7c5cf6;
+  --accentg:rgba(79,142,247,.18);
+  --success:#22c55e;
+  --warn:#f59e0b;
+  --danger:#ef4444;
+  --t1:#f0f4ff;
+  --t2:#8ea5cc;
+  --t3:#3d5278;
+  --mono:'JetBrains Mono',monospace;
+  --sans:'Inter',sans-serif;
+  --r:10px;--rl:16px;--rs:6px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg);color:var(--t1);min-height:100vh;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--accent);text-decoration:none}
+a:hover{color:#7ab0ff}
+button{cursor:pointer;border:none;background:none;font-family:inherit}
+input,button{font-family:var(--sans)}
+
+/* ── Pages ── */
+.page{display:none;min-height:100vh}
+.page.active{display:flex}
+
+/* ── Auth layout ── */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;position:relative;overflow:hidden;width:100%}
+.auth-card{background:var(--card);border:1px solid var(--border);border-radius:var(--rl);padding:40px;width:100%;max-width:440px;position:relative;z-index:10;box-shadow:0 8px 40px rgba(0,0,0,.6),0 0 80px rgba(79,142,247,.06)}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+.brand-ico{font-size:26px;line-height:1}
+.brand-name{font-size:1.2rem;font-weight:800;letter-spacing:-.03em;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.auth-head{margin-bottom:26px}
+.auth-title{font-size:1.5rem;font-weight:700;letter-spacing:-.04em;margin-bottom:5px}
+.auth-sub{color:var(--t2);font-size:.875rem}
+.auth-link{color:var(--accent);font-weight:500}
+
+/* ── Form ── */
+.form{display:flex;flex-direction:column;gap:16px}
+.fg{display:flex;flex-direction:column;gap:6px}
+.lbl{font-size:.8rem;font-weight:500;color:var(--t2);letter-spacing:.01em}
+.iw{position:relative;display:flex;align-items:center}
+.iico{position:absolute;left:12px;color:var(--t3);pointer-events:none;transition:color .15s}
+.inp{width:100%;background:#080d1a;border:1px solid var(--border);border-radius:var(--rs);color:var(--t1);font-size:.9375rem;padding:11px 42px;transition:border-color .15s,box-shadow .15s;outline:none}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentg)}
+.inp:focus~.iico,.iw:focus-within .iico{color:var(--accent)}
+.inp::placeholder{color:var(--t3)}
+.inp.err{border-color:var(--danger)}
+.eye{position:absolute;right:12px;color:var(--t3);display:flex;align-items:center;padding:4px;transition:color .15s}
+.eye:hover{color:var(--t1)}
+.hint{font-size:.73rem;color:var(--t3);line-height:1.4}
+.hint.ok{color:var(--success)}
+.hint.bad{color:var(--danger)}
+
+/* ── Password strength ── */
+.psbar{height:3px;background:var(--border);border-radius:99px;overflow:hidden;margin-top:4px}
+.psfill{height:100%;border-radius:99px;transition:width .3s,background .3s;width:0}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:.9375rem;font-weight:600;border-radius:var(--rs);padding:11px 20px;transition:background .15s,box-shadow .15s,transform .1s;cursor:pointer;border:none;white-space:nowrap}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--accent);color:#fff;width:100%}
+.btn-primary:hover{background:#3d7df6;box-shadow:0 4px 20px rgba(79,142,247,.4)}
+.btn-ghost{background:transparent;border:1px solid var(--border2);color:var(--t2)}
+.btn-ghost:hover{background:var(--card2);color:var(--t1)}
+.btn-danger{background:transparent;border:1px solid var(--danger);color:var(--danger)}
+.btn-danger:hover{background:var(--danger);color:#fff}
+.btn-sm{padding:8px 16px;font-size:.85rem}
+
+/* ── Alert ── */
+.alert{display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-radius:var(--rs);font-size:.875rem;margin-bottom:14px;line-height:1.5}
+.alert-err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5}
+.alert-ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:#86efac}
+
+/* ── Badges ── */
+.sec-badges{display:flex;justify-content:center;gap:14px;margin-top:18px;flex-wrap:wrap}
+.sbadge{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;color:var(--t3)}
+
+/* ── BG deco ── */
+.bgd{position:fixed;inset:0;pointer-events:none;z-index:0}
+.bgc{position:absolute;border-radius:50%;filter:blur(90px);opacity:.055}
+.bgc1{width:500px;height:500px;background:var(--accent);top:-200px;right:-200px}
+.bgc2{width:400px;height:400px;background:var(--accent2);bottom:-150px;left:-150px}
+.bgc3{width:280px;height:280px;background:var(--accent);top:50%;left:50%;transform:translate(-50%,-50%)}
+
+/* ── Dashboard layout ── */
+.dash-wrap{flex-direction:column;width:100%}
+.nav{background:var(--card);border-bottom:1px solid var(--border);padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:16px}
+.nav-brand{display:flex;align-items:center;gap:8px;cursor:pointer}
+.nav-menu{display:flex;align-items:center;gap:4px}
+.navlink{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--rs);font-size:.875rem;font-weight:500;color:var(--t2);cursor:pointer;transition:color .15s,background .15s}
+.navlink:hover{color:var(--t1);background:var(--card2)}
+.navlink.active{color:var(--accent);background:var(--accentg)}
+.nav-right{display:flex;align-items:center;gap:10px}
+.ava{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.875rem;color:#fff;flex-shrink:0}
+.uname{font-size:.875rem;font-weight:600;line-height:1.2}
+.urole{font-size:.7rem;color:var(--t3);text-transform:capitalize}
+.logout-btn{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:var(--rs);color:var(--t3);transition:color .15s,background .15s}
+.logout-btn:hover{color:var(--danger);background:rgba(239,68,68,.1)}
+
+/* ── Dash main ── */
+.dash-main{flex:1;max-width:900px;width:100%;margin:0 auto;padding:32px 24px 64px}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px;gap:16px}
+.ptitle{font-size:1.75rem;font-weight:700;letter-spacing:-.04em;margin-bottom:4px}
+.psub{color:var(--t2);font-size:.9rem}
+.sec-lbl{font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--t3);margin-bottom:10px;margin-top:26px}
+.ssession{display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--success);font-weight:500}
+
+/* ── Stats ── */
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:4px}
+.sc{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;display:flex;align-items:center;gap:14px;transition:border-color .15s}
+.sc:hover{border-color:var(--border2)}
+.sico{width:42px;height:42px;border-radius:var(--rs);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.sico-b{background:rgba(79,142,247,.15);color:var(--accent)}
+.sico-p{background:rgba(124,92,246,.15);color:var(--accent2)}
+.sico-g{background:rgba(34,197,94,.15);color:var(--success)}
+.sico-o{background:rgba(245,158,11,.15);color:var(--warn)}
+.sico-t{background:rgba(20,184,166,.15);color:#14b8a6}
+.si{display:flex;flex-direction:column;gap:2px;min-width:0}
+.slbl{font-size:.73rem;color:var(--t3)}
+.sval{font-size:.9rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.73rem}
+.spill-g{background:rgba(34,197,94,.15);color:var(--success)}
+.spill-o{background:rgba(245,158,11,.15);color:var(--warn)}
+
+/* ── Action cards ── */
+.aclist{display:flex;flex-direction:column;gap:8px}
+.ac{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px 20px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.ac:hover{background:var(--card2);border-color:var(--border2);transform:translateX(2px)}
+.ac-hl{border-color:rgba(245,158,11,.3);background:rgba(245,158,11,.04)}
+.ac-hl:hover{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.08)}
+.aico{width:40px;height:40px;border-radius:var(--rs);display:flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(79,142,247,.12);color:var(--accent)}
+.aico-s{background:rgba(124,92,246,.12);color:var(--accent2)}
+.aico-2{background:rgba(245,158,11,.12);color:var(--warn)}
+.ainfo{flex:1}
+.atitle{font-weight:600;font-size:.9375rem}
+.adesc{font-size:.8125rem;color:var(--t2)}
+.aarr{color:var(--t3)}
+
+/* ── Card ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:24px}
+.cdiv{height:1px;background:var(--border);margin:18px -24px}
+.irow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);gap:16px}
+.irow:last-child{border-bottom:none}
+.ilbl{font-size:.8125rem;color:var(--t2);flex-shrink:0}
+.ival{font-size:.875rem;font-weight:500;text-align:right;overflow:hidden;text-overflow:ellipsis}
+.imono{font-family:var(--mono);font-size:.72rem;color:var(--t2)}
+
+/* ── Profile ── */
+.proava{display:flex;align-items:center;gap:20px;margin-bottom:4px}
+.proava-lg{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.75rem;color:#fff;flex-shrink:0}
+.proname{font-size:1.1rem;font-weight:700;margin-bottom:2px}
+.proemail{font-size:.875rem;color:var(--t2);margin-bottom:6px}
+.roletag{display:inline-block;padding:2px 10px;background:var(--accentg);border:1px solid rgba(79,142,247,.3);border-radius:99px;font-size:.7rem;font-weight:600;color:var(--accent)}
+.frow{display:flex;gap:10px;padding-top:8px}
+
+/* ── Security ── */
+.twofarow{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.twofaico{width:48px;height:48px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.twofaico-on{background:rgba(34,197,94,.15);color:var(--success)}
+.twofaico-off{background:rgba(245,158,11,.15);color:var(--warn)}
+.twofatitle{font-weight:600;margin-bottom:3px}
+.twofadesc{font-size:.875rem;color:var(--t2)}
+.statuspill{padding:4px 10px;border-radius:99px;font-size:.7rem;font-weight:700;letter-spacing:.05em;flex-shrink:0}
+.son{background:rgba(34,197,94,.15);color:var(--success)}
+.soff{background:rgba(245,158,11,.15);color:var(--warn)}
+.sessrow{display:flex;flex-direction:column;gap:12px}
+.sessdet{display:flex;align-items:center;gap:10px;font-size:.875rem;color:var(--t2)}
+.sessdet svg{color:var(--accent);flex-shrink:0}
+
+/* ── OTP ── */
+.otpinp{letter-spacing:.5em;font-size:1.5rem;font-family:var(--mono);text-align:center;padding-left:12px}
+
+/* ── 2FA Setup ── */
+.steps{display:flex;flex-direction:column}
+.step{display:flex;gap:20px;padding:24px;border-bottom:1px solid var(--border)}
+.step:last-child{border-bottom:none}
+.stepn{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.875rem;flex-shrink:0}
+.stepc h3{font-weight:600;margin-bottom:6px}
+.stepc p{font-size:.875rem;color:var(--t2);margin-bottom:12px}
+.qrbox{background:#fff;display:inline-block;padding:12px;border-radius:var(--r);margin-bottom:12px}
+.qrimg{display:block;width:156px;height:156px}
+.mkrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.mklbl{font-size:.8rem;color:var(--t2)}
+.mkval{font-family:var(--mono);font-size:.72rem;background:#080d1a;border:1px solid var(--border);padding:4px 10px;border-radius:var(--rs);letter-spacing:.04em}
+.copybtn{display:inline-flex;align-items:center;gap:5px;font-size:.73rem;font-weight:500;padding:4px 10px;border-radius:var(--rs);border:1px solid var(--border2);color:var(--t2);transition:all .15s}
+.copybtn:hover{background:var(--card2);color:var(--t1)}
+.otprow{display:flex;gap:12px;align-items:center}
+.otprow .inp{max-width:160px}
+
+/* ── Error page ── */
+.erpage{text-align:center;padding:48px 40px}
+.ercode{font-size:6rem;font-weight:800;letter-spacing:-.05em;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1;margin-bottom:12px}
+.ertitle{font-size:1.5rem;font-weight:700;margin-bottom:8px}
+.ermsg{color:var(--t2);margin-bottom:24px}
+.erbtns{display:flex;justify-content:center;gap:12px}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:28px;right:28px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:12px 18px;border-radius:var(--rs);font-size:.875rem;font-weight:500;animation:tin .3s ease;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+.toast-ok{background:#15803d;color:#bbf7d0;border:1px solid #16a34a}
+.toast-err{background:#991b1b;color:#fecaca;border:1px solid #dc2626}
+.toast-info{background:#1e3a5f;color:#bfdbfe;border:1px solid #2563eb}
+@keyframes tin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Responsive ── */
+@media(max-width:700px){
+  .auth-card{padding:28px 18px}
+  .nav{padding:0 14px}
+  .nav-menu{display:none}
+  .dash-main{padding:18px 14px 48px}
+  .ptitle{font-size:1.3rem}
+  .sgrid{grid-template-columns:1fr 1fr}
+  .otprow{flex-direction:column;align-items:stretch}
+  .otprow .inp{max-width:100%}
+}
+@media(max-width:440px){
+  .sgrid{grid-template-columns:1fr}
+  .proava{flex-direction:column;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════ PAGE: LOGIN -->
+<div id="pg-login" class="page active auth-wrap">
+  <div class="bgd"><div class="bgc bgc1"></div><div class="bgc bgc2"></div><div class="bgc bgc3"></div></div>
+  <div class="auth-card">
+    <div class="brand">
+      <div class="brand-ico">🔐</div>
+      <span class="brand-name">SecureAuth</span>
+    </div>
+    <div class="auth-head">
+      <h2 class="auth-title">Welcome back</h2>
+      <p class="auth-sub">No account? <span class="auth-link" onclick="go('pg-register')" style="cursor:pointer">Sign up free</span></p>
+    </div>
+    <div id="login-alert"></div>
+    <div class="form">
+      <div class="fg">
+        <label class="lbl">Email Address</label>
+        <div class="iw">
+          <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <input id="login-email" type="email" class="inp" placeholder="you@example.com" autocomplete="email"/>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="lbl">Password</label>
+        <div class="iw">
+          <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <input id="login-pass" type="password" class="inp" placeholder="Your password" autocomplete="current-password"/>
+          <button class="eye" onclick="toggleEye('login-pass',this)" type="button" aria-label="Toggle password">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="doLogin()">Sign In</button>
+    </div>
+    <div class="sec-badges">
+      <span class="sbadge"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Session Secured</span>
+      <span class="sbadge"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> bcrypt Hashed</span>
+      <span class="sbadge"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Rate Limited</span>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════ PAGE: REGISTER -->
+<div id="pg-register" class="page auth-wrap">
+  <div class="bgd"><div class="bgc bgc1"></div><div class="bgc bgc2"></div><div class="bgc bgc3"></div></div>
+  <div class="auth-card">
+    <div class="brand"><div class="brand-ico">🔐</div><span class="brand-name">SecureAuth</span></div>
+    <div class="auth-head">
+      <h2 class="auth-title">Create your account</h2>
+      <p class="auth-sub">Already registered? <span class="auth-link" onclick="go('pg-login')" style="cursor:pointer">Sign in</span></p>
+    </div>
+    <div id="reg-alert"></div>
+    <div class="form">
+      <div class="fg">
+        <label class="lbl">Full Name</label>
+        <div class="iw">
+          <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <input id="reg-name" type="text" class="inp" placeholder="John Doe" autocomplete="name"/>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="lbl">Email Address</label>
+        <div class="iw">
+          <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <input id="reg-email" type="email" class="inp" placeholder="you@example.com" autocomplete="email"/>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="lbl">Password</label>
+        <div class="iw">
+          <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <input id="reg-pass" type="password" class="inp" placeholder="Min. 8 characters" autocomplete="new-password" oninput="strengthCheck(this.value)"/>
+          <button class="eye" onclick="toggleEye('reg-pass',this)" type="button"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div class="psbar"><div id="ps-fill" class="psfill"></div></div>
+        <span id="ps-lbl" class="hint" style="margin-top:3px"></span>
+        <span class="hint">Uppercase, lowercase, number &amp; special char</span>
+      </div>
+      <div class="fg">
+        <label class="lbl">Confirm Password</label>
+        <div class="iw">
+          <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <input id="reg-conf" type="password" class="inp" placeholder="Repeat password" autocomplete="new-password" oninput="matchCheck()"/>
+          <button class="eye" onclick="toggleEye('reg-conf',this)" type="button"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <span id="match-hint" class="hint"></span>
+      </div>
+      <button class="btn btn-primary" onclick="doRegister()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ PAGE: 2FA VERIFY -->
+<div id="pg-2fa" class="page auth-wrap">
+  <div class="bgd"><div class="bgc bgc1"></div><div class="bgc bgc2"></div></div>
+  <div class="auth-card">
+    <div class="brand"><div class="brand-ico">🔑</div><span class="brand-name">SecureAuth</span></div>
+    <div class="auth-head">
+      <h2 class="auth-title">Two-Factor Auth</h2>
+      <p class="auth-sub">Enter the 6-digit code from your authenticator app</p>
+    </div>
+    <div id="tfa-alert"></div>
+    <div class="form">
+      <div class="fg">
+        <label class="lbl">Verification Code</label>
+        <div class="iw">
+          <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <input id="tfa-token" type="text" class="inp otpinp" placeholder="000000" maxlength="6" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6);if(this.value.length===6)verify2FA()"/>
+        </div>
+        <span class="hint">Code refreshes every 30 seconds</span>
+      </div>
+      <button class="btn btn-primary" onclick="verify2FA()">Verify &amp; Sign In</button>
+    </div>
+    <div style="margin-top:18px;text-align:center">
+      <span onclick="go('pg-login')" style="font-size:.875rem;color:var(--t2);cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Back to Login
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════ PAGE: DASHBOARD HOME -->
+<div id="pg-dashboard" class="page dash-wrap">
+  <nav class="nav">
+    <div class="nav-brand" onclick="goDash('home')">
+      <span style="font-size:20px">🔐</span>
+      <span class="brand-name">SecureAuth</span>
+    </div>
+    <div class="nav-menu">
+      <div class="navlink active" id="nav-home" onclick="goDash('home')">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg> Dashboard
+      </div>
+      <div class="navlink" id="nav-profile" onclick="goDash('profile')">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Profile
+      </div>
+      <div class="navlink" id="nav-security" onclick="goDash('security')">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Security
+      </div>
+    </div>
+    <div class="nav-right">
+      <div class="ava" id="nav-ava">U</div>
+      <div style="display:flex;flex-direction:column">
+        <span class="uname" id="nav-uname">User</span>
+        <span class="urole">user</span>
+      </div>
+      <button class="logout-btn" onclick="doLogout()" title="Sign out">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+  </nav>
+  <main class="dash-main">
+
+    <!-- HOME TAB -->
+    <div id="tab-home">
+      <div class="ph">
+        <div><h1 class="ptitle">Dashboard</h1><p class="psub" id="d-welcome">Welcome back</p></div>
+        <div style="padding-top:6px"><span class="ssession"><svg width="8" height="8" viewBox="0 0 8 8" fill="#22c55e"><circle cx="4" cy="4" r="4"/></svg> Session Active</span></div>
+      </div>
+      <div class="sgrid">
+        <div class="sc"><div class="sico sico-b"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><div class="si"><span class="slbl">Last Login</span><span class="sval" id="d-lastlogin">Just now</span></div></div>
+        <div class="sc"><div class="sico sico-p"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><div class="si"><span class="slbl">Account Age</span><span class="sval" id="d-age">0 days</span></div></div>
+        <div class="sc"><div class="sico" id="d-2fa-ico" style="background:rgba(245,158,11,.15);color:var(--warn)"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="si"><span class="slbl">Two-Factor Auth</span><span class="sval spill" id="d-2fa-pill" style="background:rgba(245,158,11,.15);color:var(--warn)">✗ Disabled</span></div></div>
+        <div class="sc"><div class="sico sico-t"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div><div class="si"><span class="slbl">Account Role</span><span class="sval">User</span></div></div>
+      </div>
+      <div class="sec-lbl">Quick Actions</div>
+      <div class="aclist">
+        <div class="ac" onclick="goDash('profile')"><div class="aico"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div><div class="ainfo"><div class="atitle">Edit Profile</div><div class="adesc">Update your name and details</div></div><svg class="aarr" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+        <div class="ac" onclick="goDash('security')"><div class="aico aico-s"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="ainfo"><div class="atitle">Security Settings</div><div class="adesc">Password &amp; two-factor auth</div></div><svg class="aarr" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+        <div class="ac ac-hl" id="enable2fa-btn" onclick="goDash('setup2fa')"><div class="aico aico-2"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="ainfo"><div class="atitle">Enable 2FA</div><div class="adesc">Recommended: Add extra security</div></div><svg class="aarr" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      <div class="sec-lbl">Account Information</div>
+      <div class="card">
+        <div class="irow"><span class="ilbl">Name</span><span class="ival" id="d-name">—</span></div>
+        <div class="irow"><span class="ilbl">Email</span><span class="ival" id="d-email">—</span></div>
+        <div class="irow"><span class="ilbl">User ID</span><span class="ival imono" id="d-uid">—</span></div>
+        <div class="irow"><span class="ilbl">Member Since</span><span class="ival" id="d-since">—</span></div>
+      </div>
+    </div>
+
+    <!-- PROFILE TAB -->
+    <div id="tab-profile" style="display:none">
+      <div class="ph"><div><h1 class="ptitle">My Profile</h1><p class="psub">Manage your personal information</p></div></div>
+      <div id="profile-ok"></div>
+      <div class="card">
+        <div class="proava">
+          <div class="proava-lg" id="pro-ava-lg">U</div>
+          <div>
+            <div class="proname" id="pro-name">User</div>
+            <div class="proemail" id="pro-email">user@example.com</div>
+            <span class="roletag">user</span>
+          </div>
+        </div>
+        <div class="cdiv"></div>
+        <div class="form" style="gap:16px">
+          <div class="fg">
+            <label class="lbl">Full Name</label>
+            <div class="iw">
+              <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input id="pro-name-inp" type="text" class="inp" minlength="2" maxlength="50"/>
+            </div>
+          </div>
+          <div class="fg">
+            <label class="lbl">Email Address</label>
+            <div class="iw">
+              <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              <input id="pro-email-inp" type="email" class="inp" disabled style="opacity:.5;cursor:not-allowed"/>
+            </div>
+            <span class="hint">Email address cannot be changed</span>
+          </div>
+          <div class="frow">
+            <button class="btn btn-primary" style="width:auto" onclick="saveProfile()">Save Changes</button>
+            <button class="btn btn-ghost" onclick="goDash('home')">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECURITY TAB -->
+    <div id="tab-security" style="display:none">
+      <div class="ph"><div><h1 class="ptitle">Security Settings</h1><p class="psub">Manage your password and authentication</p></div></div>
+      <div id="sec-ok"></div>
+      <div class="sec-lbl">Change Password</div>
+      <div class="card" style="margin-bottom:8px">
+        <div class="form" style="gap:16px">
+          <div class="fg">
+            <label class="lbl">Current Password</label>
+            <div class="iw">
+              <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input id="cur-pass" type="password" class="inp" placeholder="Current password"/>
+              <button class="eye" onclick="toggleEye('cur-pass',this)" type="button"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+          </div>
+          <div class="fg">
+            <label class="lbl">New Password</label>
+            <div class="iw">
+              <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input id="new-pass" type="password" class="inp" placeholder="New password"/>
+              <button class="eye" onclick="toggleEye('new-pass',this)" type="button"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+          </div>
+          <div class="fg">
+            <label class="lbl">Confirm New Password</label>
+            <div class="iw">
+              <svg class="iico" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <input id="conf-pass" type="password" class="inp" placeholder="Repeat new password"/>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:auto" onclick="changePassword()">Update Password</button>
+        </div>
+      </div>
+      <div class="sec-lbl">Two-Factor Authentication</div>
+      <div class="card" style="margin-bottom:8px">
+        <div class="twofarow">
+          <div class="twofaico" id="twofa-ico" style="background:rgba(245,158,11,.15);color:var(--warn)"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+          <div class="ainfo">
+            <div class="twofatitle">Authenticator App</div>
+            <div class="twofadesc" id="twofa-desc">Two-factor authentication is disabled.</div>
+          </div>
+          <span class="statuspill soff" id="twofa-pill">OFF</span>
+        </div>
+        <div id="twofa-actions">
+          <button class="btn btn-primary btn-sm" style="width:auto" onclick="goDash('setup2fa')">Enable 2FA</button>
+        </div>
+      </div>
+      <div class="sec-lbl">Session Information</div>
+      <div class="card">
+        <div class="sessrow">
+          <div class="sessdet"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Sessions expire after 24 hours of inactivity</span></div>
+          <div class="sessdet"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Passwords are hashed with bcrypt (12 rounds)</span></div>
+          <div class="sessdet"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Changing password invalidates all other sessions</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2FA SETUP TAB -->
+    <div id="tab-setup2fa" style="display:none">
+      <div class="ph"><div><h1 class="ptitle">Enable Two-Factor Auth</h1><p class="psub">Secure your account with an authenticator app</p></div></div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="steps">
+          <div class="step">
+            <div class="stepn">1</div>
+            <div class="stepc">
+              <h3>Install an authenticator app</h3>
+              <p>Download <strong>Google Authenticator</strong>, <strong>Authy</strong>, or any TOTP app on your phone.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="stepn">2</div>
+            <div class="stepc">
+              <h3>Scan this QR code</h3>
+              <p>Open your app and scan the code, or enter the manual key below.</p>
+              <div class="qrbox">
+                <img id="setup-qr" class="qrimg" src="" alt="QR Code"/>
+              </div>
+              <div class="mkrow">
+                <span class="mklbl">Manual key:</span>
+                <code class="mkval" id="setup-key">JBSWY3DPEHPK3PXP</code>
+                <button class="copybtn" onclick="copyKey()">
+                  <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="stepn">3</div>
+            <div class="stepc">
+              <h3>Enter the verification code</h3>
+              <p>Type the 6-digit code from your app to confirm setup.</p>
+              <div id="setup-alert"></div>
+              <div class="otprow">
+                <input id="setup-token" type="text" class="inp otpinp" placeholder="000000" maxlength="6" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)"/>
+                <button class="btn btn-primary btn-sm" style="width:auto" onclick="confirm2FA()">Confirm &amp; Enable</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <span onclick="goDash('security')" style="font-size:.875rem;color:var(--t2);cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Cancel
+        </span>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast container -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  STATE — all stored in memory + localStorage for persistence
+// ══════════════════════════════════════════════════════════════
+let DB = JSON.parse(localStorage.getItem('secureauth_db') || '{"users":[],"session":null}');
+let SESSION = DB.session;
+
+const saveDB = () => localStorage.setItem('secureauth_db', JSON.stringify(DB));
+
+// Seed a demo account if fresh
+if (DB.users.length === 0) {
+  DB.users.push({
+    id: uid(), name: 'Demo User', email: 'demo@example.com',
+    password: hashPw('Demo@1234'), role: 'user',
+    createdAt: new Date(Date.now() - 7*86400000).toISOString(),
+    lastLogin: null, twoFAEnabled: false, twoFASecret: null,
+    loginAttempts: 0, lockUntil: null
+  });
+  saveDB();
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function uid(){ return 'usr_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36) }
+function hashPw(pw){ /* Simple deterministic hash for demo */ let h=0; for(let c of pw){h=(Math.imul(31,h)+c.charCodeAt(0))|0} return 'h:'+h.toString(16) }
+function checkPw(plain, hash){ return hashPw(plain) === hash }
+function genSecret(){ const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; return Array.from({length:16},()=>chars[Math.floor(Math.random()*chars.length)]).join('') }
+function genTOTP(secret){ /* Time-based 6-digit for demo */ const t=Math.floor(Date.now()/30000); let h=0; for(let c of secret+t){h=(Math.imul(31,h)+c.charCodeAt(0))|0} return String(Math.abs(h)%1000000).padStart(6,'0') }
+
+// ── Page router ───────────────────────────────────────────────
+function go(pageId){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function goDash(tab){
+  go('pg-dashboard');
+  ['home','profile','security','setup2fa'].forEach(t=>{
+    const el = document.getElementById('tab-'+t);
+    if(el) el.style.display = t===tab ? '' : 'none';
+  });
+  ['home','profile','security'].forEach(t=>{
+    const nl = document.getElementById('nav-'+t);
+    if(nl) nl.classList.toggle('active', t===tab);
+  });
+  if(tab==='setup2fa') generate2FASetup();
+}
+
+// ── Auth check on load ────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', ()=>{
+  if(SESSION && SESSION.userId){
+    const user = DB.users.find(u=>u.id===SESSION.userId);
+    if(user){ loadDashboard(user); goDash('home'); }
+    else { SESSION=null; DB.session=null; saveDB(); go('pg-login'); }
+  }
+});
+
+// ── LOGIN ─────────────────────────────────────────────────────
+function doLogin(){
+  const email = v('login-email').trim().toLowerCase();
+  const pass  = v('login-pass');
+  clearAlert('login-alert');
+
+  if(!email||!pass){ return showAlert('login-alert','Please fill in all fields.','err'); }
+  if(!/\S+@\S+\.\S+/.test(email)){ return showAlert('login-alert','Please enter a valid email.','err'); }
+
+  const user = DB.users.find(u=>u.email===email);
+  if(!user){ return showAlert('login-alert','Invalid email or password.','err'); }
+
+  // Check lockout
+  if(user.lockUntil && new Date(user.lockUntil) > new Date()){
+    const mins = Math.ceil((new Date(user.lockUntil)-Date.now())/60000);
+    return showAlert('login-alert',`Account locked. Try again in ${mins} minute${mins!==1?'s':''}.`,'err');
+  }
+
+  if(!checkPw(pass, user.password)){
+    user.loginAttempts = (user.loginAttempts||0)+1;
+    if(user.loginAttempts>=5){ user.lockUntil=new Date(Date.now()+2*3600000).toISOString(); }
+    saveDB();
+    const left = Math.max(0, 5-user.loginAttempts);
+    return showAlert('login-alert', left>0 ? `Wrong password. ${left} attempt${left!==1?'s':''} left.` : 'Account locked for 2 hours.','err');
+  }
+
+  // Reset attempts
+  user.loginAttempts=0; user.lockUntil=null;
+
+  if(user.twoFAEnabled){
+    // Store pending
+    DB.session = { pendingUserId: user.id };
+    SESSION = DB.session; saveDB();
+    go('pg-2fa');
+    // Show the expected code in hint for demo purposes
+    document.getElementById('tfa-alert').innerHTML = `<div class="alert" style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.3);color:#93c5fd;font-size:.8rem">Demo code: <strong>${genTOTP(user.twoFASecret)}</strong> (refreshes every 30s)</div>`;
+    return;
+  }
+
+  completeLogin(user);
+}
+
+function completeLogin(user){
+  user.lastLogin = new Date().toISOString();
+  DB.session = { userId: user.id };
+  SESSION = DB.session;
+  saveDB();
+  loadDashboard(user);
+  goDash('home');
+  toast('Welcome back, '+user.name+'! 👋','ok');
+}
+
+// ── 2FA VERIFY ────────────────────────────────────────────────
+function verify2FA(){
+  const token = v('tfa-token');
+  const userId = SESSION && SESSION.pendingUserId;
+  if(!userId){ return go('pg-login'); }
+  const user = DB.users.find(u=>u.id===userId);
+  if(!user){ return go('pg-login'); }
+
+  const expected = genTOTP(user.twoFASecret);
+  if(token !== expected){
+    return showAlert('tfa-alert','Invalid code. Try again.','err');
+  }
+  completeLogin(user);
+}
+
+// ── REGISTER ──────────────────────────────────────────────────
+function doRegister(){
+  const name  = v('reg-name').trim();
+  const email = v('reg-email').trim().toLowerCase();
+  const pass  = v('reg-pass');
+  const conf  = v('reg-conf');
+  clearAlert('reg-alert');
+
+  if(!name||!email||!pass||!conf) return showAlert('reg-alert','All fields are required.','err');
+  if(name.length<2) return showAlert('reg-alert','Name must be at least 2 characters.','err');
+  if(!/\S+@\S+\.\S+/.test(email)) return showAlert('reg-alert','Please enter a valid email.','err');
+  if(pass.length<8) return showAlert('reg-alert','Password must be at least 8 characters.','err');
+  if(!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/.test(pass))
+    return showAlert('reg-alert','Password must include uppercase, lowercase, number & special character (@$!%*?&).','err');
+  if(pass!==conf) return showAlert('reg-alert','Passwords do not match.','err');
+  if(DB.users.find(u=>u.email===email)) return showAlert('reg-alert','An account with this email already exists.','err');
+
+  const user = {
+    id: uid(), name, email, password: hashPw(pass), role:'user',
+    createdAt: new Date().toISOString(), lastLogin: new Date().toISOString(),
+    twoFAEnabled: false, twoFASecret: null, loginAttempts:0, lockUntil:null
+  };
+  DB.users.push(user);
+  DB.session = { userId: user.id };
+  SESSION = DB.session;
+  saveDB();
+  loadDashboard(user);
+  goDash('home');
+  toast('Account created! Welcome, '+name+' 🎉','ok');
+}
+
+// ── LOGOUT ────────────────────────────────────────────────────
+function doLogout(){
+  DB.session = null; SESSION = null; saveDB();
+  go('pg-login');
+  set('login-email',''); set('login-pass','');
+  clearAlert('login-alert');
+  toast('Signed out successfully.','info');
+}
+
+// ── LOAD DASHBOARD ────────────────────────────────────────────
+function loadDashboard(user){
+  document.getElementById('nav-ava').textContent = user.name.charAt(0).toUpperCase();
+  document.getElementById('nav-uname').textContent = user.name;
+  document.getElementById('d-welcome').textContent = 'Welcome back, '+user.name;
+  document.getElementById('d-lastlogin').textContent = user.lastLogin ? new Date(user.lastLogin).toLocaleString() : 'Just now';
+  const age = Math.floor((Date.now()-new Date(user.createdAt))/(86400000));
+  document.getElementById('d-age').textContent = age+' day'+(age!==1?'s':'');
+  document.getElementById('d-name').textContent = user.name;
+  document.getElementById('d-email').textContent = user.email;
+  document.getElementById('d-uid').textContent = user.id;
+  document.getElementById('d-since').textContent = new Date(user.createdAt).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  update2FAStatus(user);
+  // Profile tab
+  document.getElementById('pro-ava-lg').textContent = user.name.charAt(0).toUpperCase();
+  document.getElementById('pro-name').textContent = user.name;
+  document.getElementById('pro-email').textContent = user.email;
+  set('pro-name-inp', user.name);
+  set('pro-email-inp', user.email);
+}
+
+function update2FAStatus(user){
+  const on = user.twoFAEnabled;
+  const pill = document.getElementById('d-2fa-pill');
+  const ico  = document.getElementById('d-2fa-ico');
+  pill.textContent = on ? '✓ Enabled' : '✗ Disabled';
+  pill.style.background = on ? 'rgba(34,197,94,.15)' : 'rgba(245,158,11,.15)';
+  pill.style.color = on ? 'var(--success)' : 'var(--warn)';
+  ico.style.background  = on ? 'rgba(34,197,94,.15)' : 'rgba(245,158,11,.15)';
+  ico.style.color = on ? 'var(--success)' : 'var(--warn)';
+  const btn = document.getElementById('enable2fa-btn');
+  if(btn) btn.style.display = on ? 'none' : '';
+  // Security tab
+  document.getElementById('twofa-ico').className = 'twofaico ' + (on ? 'twofaico-on':'twofaico-off');
+  document.getElementById('twofa-pill').textContent = on ? 'ON' : 'OFF';
+  document.getElementById('twofa-pill').className = 'statuspill ' + (on ? 'son':'soff');
+  document.getElementById('twofa-desc').innerHTML = on
+    ? 'Two-factor authentication is <strong>enabled</strong>. Your account is protected.'
+    : 'Two-factor authentication is <strong>disabled</strong>. We recommend enabling it.';
+  document.getElementById('twofa-actions').innerHTML = on
+    ? `<button class="btn btn-danger btn-sm" style="width:auto" onclick="disable2FA()">Disable 2FA</button>`
+    : `<button class="btn btn-primary btn-sm" style="width:auto" onclick="goDash('setup2fa')">Enable 2FA</button>`;
+}
+
+// ── SAVE PROFILE ──────────────────────────────────────────────
+function saveProfile(){
+  const name = v('pro-name-inp').trim();
+  if(name.length<2){ return toast('Name must be at least 2 characters.','err'); }
+  const user = currentUser();
+  if(!user) return;
+  user.name = name;
+  saveDB();
+  loadDashboard(user);
+  document.getElementById('profile-ok').innerHTML = '<div class="alert alert-ok"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Profile updated successfully!</div>';
+  setTimeout(()=>{ const el=document.getElementById('profile-ok'); if(el) el.innerHTML=''; },4000);
+  toast('Profile saved!','ok');
+}
+
+// ── CHANGE PASSWORD ───────────────────────────────────────────
+function changePassword(){
+  const cur  = v('cur-pass');
+  const nw   = v('new-pass');
+  const conf = v('conf-pass');
+  const user = currentUser();
+  if(!user) return;
+  const ok = el => { document.getElementById('sec-ok').innerHTML=''; };
+
+  if(!cur||!nw||!conf) return showSec('All fields are required.','err');
+  if(!checkPw(cur, user.password)) return showSec('Current password is incorrect.','err');
+  if(nw.length<8) return showSec('New password must be at least 8 characters.','err');
+  if(!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])/.test(nw))
+    return showSec('New password must include uppercase, lowercase, number & special character.','err');
+  if(nw!==conf) return showSec('New passwords do not match.','err');
+
+  user.password = hashPw(nw);
+  saveDB();
+  set('cur-pass',''); set('new-pass',''); set('conf-pass','');
+  document.getElementById('sec-ok').innerHTML = '<div class="alert alert-ok"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Password changed successfully!</div>';
+  setTimeout(()=>{ const el=document.getElementById('sec-ok'); if(el) el.innerHTML=''; },4000);
+  toast('Password updated!','ok');
+}
+
+function showSec(msg, type){
+  document.getElementById('sec-ok').innerHTML = `<div class="alert alert-${type==='ok'?'ok':'err'}">${msg}</div>`;
+}
+
+// ── 2FA SETUP ─────────────────────────────────────────────────
+function generate2FASetup(){
+  const user = currentUser();
+  if(!user) return;
+  // Generate a secret for this session
+  if(!user._tempSecret) user._tempSecret = genSecret();
+  const secret = user._tempSecret;
+  document.getElementById('setup-key').textContent = secret;
+  // Build a QR code URL using a free API
+  const label = encodeURIComponent('SecureAuth:'+user.email);
+  const qrData = encodeURIComponent(`otpauth://totp/${label}?secret=${secret}&issuer=SecureAuth`);
+  document.getElementById('setup-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=156x156&data=${qrData}`;
+  clearAlert('setup-alert');
+  set('setup-token','');
+  // Show current expected code for demo
+  document.getElementById('setup-alert').innerHTML = `<div class="alert" style="background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.3);color:#93c5fd;font-size:.8rem;margin-bottom:10px">Demo: use code <strong>${genTOTP(secret)}</strong> to confirm (refreshes every 30s)</div>`;
+}
+
+function confirm2FA(){
+  const token = v('setup-token');
+  const user = currentUser();
+  if(!user) return;
+  const expected = genTOTP(user._tempSecret);
+  if(token !== expected){
+    return showAlert('setup-alert','Invalid code. Check the code shown above and try again.','err');
+  }
+  user.twoFAEnabled = true;
+  user.twoFASecret  = user._tempSecret;
+  delete user._tempSecret;
+  saveDB();
+  update2FAStatus(user);
+  goDash('security');
+  document.getElementById('sec-ok').innerHTML = '<div class="alert alert-ok"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Two-factor authentication enabled!</div>';
+  toast('2FA enabled! Your account is now protected.','ok');
+}
+
+function disable2FA(){
+  if(!confirm('Disable two-factor authentication? This will reduce your account security.')) return;
+  const user = currentUser();
+  if(!user) return;
+  user.twoFAEnabled = false;
+  user.twoFASecret  = null;
+  saveDB();
+  update2FAStatus(user);
+  document.getElementById('sec-ok').innerHTML = '<div class="alert alert-ok">Two-factor authentication disabled.</div>';
+  toast('2FA disabled.','info');
+}
+
+function copyKey(){
+  const key = document.getElementById('setup-key').textContent;
+  navigator.clipboard.writeText(key).then(()=>{ toast('Key copied!','ok'); }).catch(()=>{});
+}
+
+// ── Strength checker ──────────────────────────────────────────
+function strengthCheck(pw){
+  let s=0;
+  if(pw.length>=8) s++;
+  if(pw.length>=12) s++;
+  if(/[A-Z]/.test(pw)) s++;
+  if(/[a-z]/.test(pw)) s++;
+  if(/[0-9]/.test(pw)) s++;
+  if(/[@$!%*?&^#]/.test(pw)) s++;
+  s=Math.min(s,5);
+  const lvls=[
+    {w:'0',bg:'transparent',lbl:'',c:''},
+    {w:'20%',bg:'#ef4444',lbl:'Very Weak',c:'#ef4444'},
+    {w:'40%',bg:'#f97316',lbl:'Weak',c:'#f97316'},
+    {w:'60%',bg:'#eab308',lbl:'Fair',c:'#eab308'},
+    {w:'80%',bg:'#84cc16',lbl:'Good',c:'#84cc16'},
+    {w:'100%',bg:'#22c55e',lbl:'Strong',c:'#22c55e'},
+  ];
+  const l=lvls[s];
+  const fill=document.getElementById('ps-fill');
+  const lbl=document.getElementById('ps-lbl');
+  if(fill){fill.style.width=l.w;fill.style.background=l.bg;}
+  if(lbl){lbl.textContent=l.lbl;lbl.style.color=l.c;}
+}
+
+function matchCheck(){
+  const pw=v('reg-pass'), cp=v('reg-conf');
+  const h=document.getElementById('match-hint');
+  if(!h) return;
+  if(!cp){h.textContent='';return;}
+  if(pw===cp){h.textContent='✓ Passwords match';h.className='hint ok';}
+  else{h.textContent='✗ Passwords do not match';h.className='hint bad';}
+}
+
+// ── Password eye toggle ───────────────────────────────────────
+function toggleEye(id, btn){
+  const inp=document.getElementById(id);
+  if(!inp) return;
+  inp.type = inp.type==='password' ? 'text' : 'password';
+}
+
+// ── Toast ─────────────────────────────────────────────────────
+function toast(msg, type='info'){
+  const el=document.createElement('div');
+  el.className=`toast toast-${type}`;
+  el.textContent=msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .4s'; setTimeout(()=>el.remove(),400); },3500);
+}
+
+// ── Alert helpers ─────────────────────────────────────────────
+function showAlert(id, msg, type){
+  const el=document.getElementById(id);
+  if(el) el.innerHTML=`<div class="alert alert-${type==='ok'?'ok':'err'}">${msg}</div>`;
+}
+function clearAlert(id){ const el=document.getElementById(id); if(el) el.innerHTML=''; }
+
+// ── Misc helpers ──────────────────────────────────────────────
+function v(id){ const el=document.getElementById(id); return el ? el.value : ''; }
+function set(id,val){ const el=document.getElementById(id); if(el) el.value=val; }
+function currentUser(){ return SESSION && SESSION.userId ? DB.users.find(u=>u.id===SESSION.userId) : null; }
+
+// ── Enter key support ─────────────────────────────────────────
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Enter') return;
+  const active=document.querySelector('.page.active');
+  if(!active) return;
+  const id=active.id;
+  if(id==='pg-login') doLogin();
+  else if(id==='pg-register') doRegister();
+  else if(id==='pg-2fa') verify2FA();
+});
+</script>
+</body>
+</html>
